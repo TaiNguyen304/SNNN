@@ -1,0 +1,6 @@
+{
+  "name": "Multi-Screen Match App",
+  "description": "Dự án ứng dụng đa màn hình gồm Controller, Host, Player1, Player2 và Viewer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

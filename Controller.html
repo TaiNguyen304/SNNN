@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Controller</title>
+    <link rel="stylesheet" href="/shared.css" />
+    <style>
+      * {
+        font-weight: bold !important;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body class="role-controller">
+    <header class="topbar">
+      <nav class="nav-group" id="nav-group" aria-label="Điều hướng màn hình"></nav>
+      <div class="topbar-action">
+        <button id="open-names-btn" type="button" class="topbar-sub-btn">
+          Nhập tên người chơi
+        </button>
+        <button id="open-scores-btn" type="button" class="topbar-sub-btn">
+          Set điểm thủ công
+        </button>
+        <input id="excel-input" class="hidden-input" type="file" accept=".xlsx,.xls" />
+        <button id="import-excel-btn" type="button" class="btn-primary">
+          Nhập đề từ file Excel
+        </button>
+      </div>
+    </header>
+
+    <section id="room-bar" class="room-bar" aria-label="Thông tin phòng chơi">
+      <div class="room-bar-info">
+        <span class="room-info-item">Phòng: <span id="room-id-value" class="room-info-value mono">—</span></span>
+        <span class="room-info-item">Pass P1: <span id="room-p1-auth" class="room-info-value mono">—</span></span>
+        <span class="room-info-item">Pass P2: <span id="room-p2-auth" class="room-info-value mono">—</span></span>
+      </div>
+      <div class="room-bar-actions">
+        <button id="copy-host-btn" type="button" class="room-copy-btn" disabled>Copy Host</button>
+        <button id="copy-p1-btn" type="button" class="room-copy-btn" disabled>Copy P1</button>
+        <button id="copy-p2-btn" type="button" class="room-copy-btn" disabled>Copy P2</button>
+        <button id="copy-viewer-btn" type="button" class="room-copy-btn" disabled>Copy Viewer</button>
+        <button id="bar-create-room-btn" type="button" class="room-action-btn btn-primary">Tạo phòng</button>
+        <button id="bar-rejoin-room-btn" type="button" class="room-action-btn">Vào lại phòng</button>
+      </div>
+    </section>
+
+    <section class="view-bar" aria-label="Chọn view điều khiển">
+      <div class="view-tabs" id="view-tabs"></div>
+      <div class="meta-line" id="deck-meta"></div>
+    </section>
+
+    <section class="scoreboard-bar" aria-label="Quản lý điểm 2 người chơi">
+      <div class="score-cell">
+        <div class="score-info">
+          <span id="label-p1" class="score-label">Người chơi 1</span>
+          <span id="score-p1" class="score-value mono">0</span>
+        </div>
+        <div class="score-controls">
+          <button id="p1-plus2" type="button" class="score-btn mono score-gr-only">+2.000</button>
+          <button id="p1-plus" type="button" class="score-btn mono">+1.000</button>
+          <button id="p1-minus" type="button" class="score-btn mono">-1.000</button>
+          <button id="p1-minus2" type="button" class="score-btn mono score-gr-only">-2.000</button>
+        </div>
+        <div class="steal-controls">
+          <input id="p1-steal-input" type="text" inputmode="numeric" class="steal-input" placeholder="Nhập điểm" />
+          <button id="p1-steal-btn" type="button" class="steal-btn">Cướp</button>
+        </div>
+        <div class="add-controls">
+          <input id="p1-add-input" type="text" inputmode="numeric" class="steal-input" placeholder="Nhập điểm" />
+          <button id="p1-add-btn" type="button" class="add-score-btn">Cộng</button>
+        </div>
+      </div>
+
+      <div class="score-cell">
+        <div class="score-info">
+          <span id="label-p2" class="score-label">Người chơi 2</span>
+          <span id="score-p2" class="score-value mono">0</span>
+        </div>
+        <div class="score-controls">
+          <button id="p2-plus2" type="button" class="score-btn mono score-gr-only">+2.000</button>
+          <button id="p2-plus" type="button" class="score-btn mono">+1.000</button>
+          <button id="p2-minus" type="button" class="score-btn mono">-1.000</button>
+          <button id="p2-minus2" type="button" class="score-btn mono score-gr-only">-2.000</button>
+        </div>
+        <div class="steal-controls">
+          <input id="p2-steal-input" type="text" inputmode="numeric" class="steal-input" placeholder="Nhập điểm" />
+          <button id="p2-steal-btn" type="button" class="steal-btn">Cướp</button>
+        </div>
+        <div class="add-controls">
+          <input id="p2-add-input" type="text" inputmode="numeric" class="steal-input" placeholder="Nhập điểm" />
+          <button id="p2-add-btn" type="button" class="add-score-btn">Cộng</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="soundboard-bar" aria-label="Soundboard">
+      <div class="soundboard-title">Soundboard</div>
+      <div id="soundboard-buttons" class="soundboard-buttons"></div>
+      <button id="soundboard-stop-btn" type="button" class="sb-stop-btn" disabled>Dừng</button>
+    </section>
+
+    <main id="main-content" class="main-wrap">
+      <div id="feedback-box" class="notice" style="display: none;"></div>
+      <div id="view-blank" class="view-pane" data-view="blank" hidden></div>
+      <div id="view-challenge" class="view-pane" data-view="challenge" hidden></div>
+      <div id="view-untangle" class="view-pane" data-view="untangle" hidden></div>
+      <div id="view-headtohead" class="view-pane" data-view="headtohead" hidden></div>
+      <div id="view-smartchoice" class="view-pane" data-view="smartchoice" hidden></div>
+    </main>
+
+    <!-- Popup: Nhập tên người chơi -->
+    <div id="names-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="names-modal-title" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div id="names-modal-title" class="modal-title">Nhập tên người chơi</div>
+          <button id="names-close-btn" type="button" class="modal-close-btn" aria-label="Đóng">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label for="name-p1-input" class="modal-label-row">Người chơi 1</label>
+            <input id="name-p1-input" type="text" maxlength="40" class="modal-input" placeholder="Nhập tên người chơi 1" />
+          </div>
+          <div class="modal-field">
+            <label for="name-p2-input" class="modal-label-row">Người chơi 2</label>
+            <input id="name-p2-input" type="text" maxlength="40" class="modal-input" placeholder="Nhập tên người chơi 2" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="save-names-btn" type="button" class="btn-primary">Lưu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Popup: Set điểm thủ công -->
+    <div id="scores-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scores-modal-title" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div id="scores-modal-title" class="modal-title">Set điểm thủ công</div>
+          <button id="scores-close-btn" type="button" class="modal-close-btn" aria-label="Đóng">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <div class="modal-label-row">
+              <span id="modal-label-p1">Người chơi 1</span>
+              <span id="modal-score-p1" class="modal-current-score mono">0</span>
+            </div>
+            <div class="modal-score-row">
+              <input id="manual-p1-input" type="text" inputmode="numeric" class="modal-input" placeholder="Nhập điểm" />
+              <button id="manual-p1-set" type="button" class="modal-set-btn">Set</button>
+              <button id="manual-p1-plus" type="button" class="modal-plus-btn mono">+</button>
+              <button id="manual-p1-minus" type="button" class="modal-minus-btn mono">-</button>
+            </div>
+          </div>
+          <div class="modal-field">
+            <div class="modal-label-row">
+              <span id="modal-label-p2">Người chơi 2</span>
+              <span id="modal-score-p2" class="modal-current-score mono">0</span>
+            </div>
+            <div class="modal-score-row">
+              <input id="manual-p2-input" type="text" inputmode="numeric" class="modal-input" placeholder="Nhập điểm" />
+              <button id="manual-p2-set" type="button" class="modal-set-btn">Set</button>
+              <button id="manual-p2-plus" type="button" class="modal-plus-btn mono">+</button>
+              <button id="manual-p2-minus" type="button" class="modal-minus-btn mono">-</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blocking Room Gate (requires Tạo phòng or Vào lại phòng before using Controller) -->
+    <div id="room-gate" class="room-gate-overlay" role="dialog" aria-modal="true" aria-labelledby="room-gate-title">
+      <div class="room-gate-card">
+        <div id="room-gate-title" class="room-gate-title">Sức nước ngàn năm</div>
+        <div class="room-gate-subtitle">
+          Vui lòng bấm <strong>Tạo phòng</strong> hoặc <strong>Vào lại phòng</strong> để sử dụng các chức năng điều khiển.
+        </div>
+        <div id="room-gate-error" class="room-gate-error" hidden></div>
+        <div class="room-gate-actions">
+          <button id="gate-create-room-btn" type="button" class="btn-primary room-gate-btn">Tạo phòng</button>
+          <button id="gate-rejoin-room-btn" type="button" class="room-gate-btn secondary">Vào lại phòng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Popup: Vào lại phòng cũ -->
+    <div id="rejoin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rejoin-modal-title" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div id="rejoin-modal-title" class="modal-title">Vào lại phòng</div>
+          <button id="rejoin-close-btn" type="button" class="modal-close-btn" aria-label="Đóng">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-field">
+            <label for="rejoin-room-input" class="modal-label-row">Nhập mã phòng (6 chữ số)</label>
+            <input id="rejoin-room-input" type="text" inputmode="numeric" maxlength="6" class="modal-input mono" placeholder="Ví dụ: 123456" />
+          </div>
+          <div id="rejoin-error" class="modal-error" hidden></div>
+        </div>
+        <div class="modal-footer">
+          <button id="rejoin-confirm-btn" type="button" class="btn-primary">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/shared.js"></script>
+    <script>
+      (function () {
+        'use strict';
+
+        const {
+          VIEW_LIST,
+          createEl,
+          formatScore,
+          getPlayerName,
+          getRoomParams,
+          buildScreenUrl,
+          renderNavGroup,
+          renderChallengeView,
+          renderUntangleView,
+          stopUntangleTick,
+          renderHeadToHeadView,
+          stopH2hAnim,
+          renderSmartChoiceView,
+          stopSmartChoiceTick,
+          createRealtimeClient,
+        } = window.SNNN;
+
+        const navGroup = document.getElementById('nav-group');
+        const roomIdValue = document.getElementById('room-id-value');
+        const roomP1Auth = document.getElementById('room-p1-auth');
+        const roomP2Auth = document.getElementById('room-p2-auth');
+        const copyHostBtn = document.getElementById('copy-host-btn');
+        const copyP1Btn = document.getElementById('copy-p1-btn');
+        const copyP2Btn = document.getElementById('copy-p2-btn');
+        const copyViewerBtn = document.getElementById('copy-viewer-btn');
+        const barCreateRoomBtn = document.getElementById('bar-create-room-btn');
+        const barRejoinRoomBtn = document.getElementById('bar-rejoin-room-btn');
+        const roomGate = document.getElementById('room-gate');
+        const roomGateError = document.getElementById('room-gate-error');
+        const gateCreateRoomBtn = document.getElementById('gate-create-room-btn');
+        const gateRejoinRoomBtn = document.getElementById('gate-rejoin-room-btn');
+        const rejoinModal = document.getElementById('rejoin-modal');
+        const rejoinCloseBtn = document.getElementById('rejoin-close-btn');
+        const rejoinRoomInput = document.getElementById('rejoin-room-input');
+        const rejoinError = document.getElementById('rejoin-error');
+        const rejoinConfirmBtn = document.getElementById('rejoin-confirm-btn');
+        const viewTabs = document.getElementById('view-tabs');
+        const deckMeta = document.getElementById('deck-meta');
+        const feedbackBox = document.getElementById('feedback-box');
+        const excelInput = document.getElementById('excel-input');
+        const importExcelBtn = document.getElementById('import-excel-btn');
+        const viewPanes = document.querySelectorAll('.view-pane');
+        const challengePane = document.getElementById('view-challenge');
+        const untanglePane = document.getElementById('view-untangle');
+        const h2hPane = document.getElementById('view-headtohead');
+        const smartChoicePane = document.getElementById('view-smartchoice');
+
+        const labelP1 = document.getElementById('label-p1');
+        const labelP2 = document.getElementById('label-p2');
+        const scoreP1 = document.getElementById('score-p1');
+        const scoreP2 = document.getElementById('score-p2');
+        const openNamesBtn = document.getElementById('open-names-btn');
+        const openScoresBtn = document.getElementById('open-scores-btn');
+        const namesModal = document.getElementById('names-modal');
+        const namesCloseBtn = document.getElementById('names-close-btn');
+        const nameP1Input = document.getElementById('name-p1-input');
+        const nameP2Input = document.getElementById('name-p2-input');
+        const saveNamesBtn = document.getElementById('save-names-btn');
+        const scoresModal = document.getElementById('scores-modal');
+        const scoresCloseBtn = document.getElementById('scores-close-btn');
+        const modalLabelP1 = document.getElementById('modal-label-p1');
+        const modalLabelP2 = document.getElementById('modal-label-p2');
+        const modalScoreP1 = document.getElementById('modal-score-p1');
+        const modalScoreP2 = document.getElementById('modal-score-p2');
+        const manualP1Input = document.getElementById('manual-p1-input');
+        const manualP1Set = document.getElementById('manual-p1-set');
+        const manualP1Plus = document.getElementById('manual-p1-plus');
+        const manualP1Minus = document.getElementById('manual-p1-minus');
+        const manualP2Input = document.getElementById('manual-p2-input');
+        const manualP2Set = document.getElementById('manual-p2-set');
+        const manualP2Plus = document.getElementById('manual-p2-plus');
+        const manualP2Minus = document.getElementById('manual-p2-minus');
+        const p1Plus2 = document.getElementById('p1-plus2');
+        const p1Minus = document.getElementById('p1-minus');
+        const p1Plus = document.getElementById('p1-plus');
+        const p1Minus2 = document.getElementById('p1-minus2');
+        const p2Plus2 = document.getElementById('p2-plus2');
+        const p2Minus = document.getElementById('p2-minus');
+        const p2Plus = document.getElementById('p2-plus');
+        const p2Minus2 = document.getElementById('p2-minus2');
+        const p1StealInput = document.getElementById('p1-steal-input');
+        const p1StealBtn = document.getElementById('p1-steal-btn');
+        const p2StealInput = document.getElementById('p2-steal-input');
+        const p2StealBtn = document.getElementById('p2-steal-btn');
+        const p1AddInput = document.getElementById('p1-add-input');
+        const p1AddBtn = document.getElementById('p1-add-btn');
+        const p2AddInput = document.getElementById('p2-add-input');
+        const p2AddBtn = document.getElementById('p2-add-btn');
+
+        let currentState = null;
+        let feedbackTimer = null;
+        let activeRoomId = '';
+        let activePlayerAuth = null;
+
+        renderNavGroup(navGroup, 'controller', null);
+
+        function showFeedback(message, type) {
+          if (feedbackTimer) clearTimeout(feedbackTimer);
+          feedbackBox.textContent = message;
+          feedbackBox.className = 'notice ' + (type || '');
+          feedbackBox.style.display = 'block';
+          feedbackTimer = setTimeout(function () {
+            feedbackBox.style.display = 'none';
+          }, 4000);
+        }
+
+        function setGateError(msg) {
+          if (!msg) {
+            roomGateError.textContent = '';
+            roomGateError.hidden = true;
+            return;
+          }
+          roomGateError.textContent = msg;
+          roomGateError.hidden = false;
+        }
+
+        function showRoomGate(errorMsg) {
+          roomGate.hidden = false;
+          roomGate.style.display = 'flex';
+          setGateError(errorMsg || '');
+        }
+
+        function hideRoomGate() {
+          roomGate.hidden = true;
+          roomGate.style.display = 'none';
+          setGateError('');
+        }
+
+        function renderRoomInfo() {
+          const hasRoom = Boolean(activeRoomId && activePlayerAuth);
+          roomIdValue.textContent = hasRoom ? activeRoomId : '—';
+          roomP1Auth.textContent = hasRoom ? activePlayerAuth.player1 : '—';
+          roomP2Auth.textContent = hasRoom ? activePlayerAuth.player2 : '—';
+          copyHostBtn.disabled = !hasRoom;
+          copyP1Btn.disabled = !hasRoom;
+          copyP2Btn.disabled = !hasRoom;
+          copyViewerBtn.disabled = !hasRoom;
+          renderNavGroup(
+            navGroup,
+            'controller',
+            hasRoom ? { roomId: activeRoomId, playerAuth: activePlayerAuth } : null
+          );
+        }
+
+        const client = createRealtimeClient({
+          role: 'controller',
+          autoConnect: false,
+          onState: function (state) {
+            currentState = state;
+            if (state && state.roomId) {
+              activeRoomId = state.roomId;
+            }
+            if (state && state.playerAuth) {
+              activePlayerAuth = state.playerAuth;
+            }
+            renderShell();
+          },
+          onAuthError: function (msg) {
+            activeRoomId = '';
+            activePlayerAuth = null;
+            currentState = null;
+            renderShell();
+            showRoomGate(msg || 'Không thể kết nối phòng chơi.');
+          },
+        });
+
+        function bindScoreBtn(btn, player, delta) {
+          btn.addEventListener('click', function () {
+            client.adjustScore(player, delta).catch(function (err) {
+              showFeedback(err.message || 'Không thể cập nhật điểm.', 'error');
+            });
+          });
+        }
+
+        bindScoreBtn(p1Plus2, 'player1', 2000);
+        bindScoreBtn(p1Plus, 'player1', 1000);
+        bindScoreBtn(p1Minus, 'player1', -1000);
+        bindScoreBtn(p1Minus2, 'player1', -2000);
+        bindScoreBtn(p2Plus2, 'player2', 2000);
+        bindScoreBtn(p2Plus, 'player2', 1000);
+        bindScoreBtn(p2Minus, 'player2', -1000);
+        bindScoreBtn(p2Minus2, 'player2', -2000);
+
+        function bindStealInputFormat(inputEl) {
+          inputEl.addEventListener('input', function () {
+            const digits = String(inputEl.value || '').replace(/[^\d]/g, '');
+            if (!digits) {
+              inputEl.value = '';
+              return;
+            }
+            const clean = digits.replace(/^0+(?=\d)/, '');
+            inputEl.value = clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+          });
+        }
+
+        function bindStealBtn(btn, inputEl, thief) {
+          bindStealInputFormat(inputEl);
+          btn.addEventListener('click', function () {
+            const digits = String(inputEl.value || '').replace(/[^\d]/g, '');
+            const amount = Number.parseInt(digits, 10);
+            if (!amount || amount <= 0) {
+              showFeedback('Vui lòng nhập số điểm hợp lệ lớn hơn 0.', 'error');
+              return;
+            }
+            client
+              .stealScore(thief, amount)
+              .then(function () {
+                inputEl.value = '';
+              })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể cướp điểm.', 'error');
+              });
+          });
+        }
+
+        bindStealBtn(p1StealBtn, p1StealInput, 'player1');
+        bindStealBtn(p2StealBtn, p2StealInput, 'player2');
+
+        function bindAddScoreBtn(btn, inputEl, player) {
+          bindStealInputFormat(inputEl);
+          btn.addEventListener('click', function () {
+            const digits = String(inputEl.value || '').replace(/[^\d]/g, '');
+            const amount = Number.parseInt(digits, 10);
+            if (!amount || amount <= 0) {
+              showFeedback('Vui lòng nhập số điểm hợp lệ lớn hơn 0.', 'error');
+              return;
+            }
+            client
+              .adjustScore(player, amount)
+              .then(function () {
+                inputEl.value = '';
+              })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể cộng điểm.', 'error');
+              });
+          });
+        }
+
+        bindAddScoreBtn(p1AddBtn, p1AddInput, 'player1');
+        bindAddScoreBtn(p2AddBtn, p2AddInput, 'player2');
+
+        function renderViewTabs() {
+          viewTabs.textContent = '';
+          const active = currentState ? currentState.activeView : 'blank';
+          VIEW_LIST.forEach(function (view) {
+            const btn = createEl(
+              'button',
+              'view-btn' + (active === view.key ? ' active' : ''),
+              view.label
+            );
+            btn.type = 'button';
+            btn.setAttribute('aria-pressed', active === view.key ? 'true' : 'false');
+            btn.addEventListener('click', function () {
+              client.setView(view.key).catch(function (err) {
+                showFeedback(err.message || 'Không thể chuyển view.', 'error');
+              });
+            });
+            viewTabs.appendChild(btn);
+          });
+        }
+
+        function renderDeckMeta() {
+          deckMeta.textContent = '';
+          if (currentState && currentState.excelFileName) {
+            deckMeta.appendChild(createEl('span', '', currentState.excelFileName));
+          }
+        }
+
+        function renderScores() {
+          const scores = (currentState && currentState.scores) || { player1: 0, player2: 0 };
+          const active = currentState ? currentState.activeView : 'blank';
+          const showControls = active === 'challenge' || active === 'untangle';
+          const showGrOnly = active === 'untangle';
+          const showSteal = active === 'headtohead';
+          const showAdd = active === 'smartchoice';
+          const name1 = getPlayerName(currentState, 'player1');
+          const name2 = getPlayerName(currentState, 'player2');
+          labelP1.textContent = name1;
+          labelP2.textContent = name2;
+          modalLabelP1.textContent = name1;
+          modalLabelP2.textContent = name2;
+          scoreP1.textContent = formatScore(scores.player1);
+          scoreP2.textContent = formatScore(scores.player2);
+          modalScoreP1.textContent = formatScore(scores.player1);
+          modalScoreP2.textContent = formatScore(scores.player2);
+          document.querySelectorAll('.score-controls').forEach(function (el) {
+            el.style.display = showControls ? 'flex' : 'none';
+          });
+          document.querySelectorAll('.score-gr-only').forEach(function (el) {
+            el.style.display = showGrOnly ? 'inline-flex' : 'none';
+          });
+          document.querySelectorAll('.steal-controls').forEach(function (el) {
+            el.style.display = showSteal ? 'flex' : 'none';
+          });
+          document.querySelectorAll('.add-controls').forEach(function (el) {
+            el.style.display = showAdd ? 'flex' : 'none';
+          });
+        }
+
+        function renderActivePane() {
+          const active = currentState ? currentState.activeView : 'blank';
+          viewPanes.forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-view') !== active;
+          });
+          if (active === 'challenge') {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderChallengeView(challengePane, currentState, {
+              role: 'controller',
+              client: client,
+              onError: function (err) {
+                showFeedback(err.message || 'Thao tác thất bại.', 'error');
+              },
+            });
+          } else if (active === 'untangle') {
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderUntangleView(untanglePane, currentState, {
+              role: 'controller',
+              client: client,
+              onError: function (err) {
+                showFeedback(err.message || 'Thao tác thất bại.', 'error');
+              },
+            });
+          } else if (active === 'headtohead') {
+            stopUntangleTick();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderHeadToHeadView(h2hPane, currentState, {
+              role: 'controller',
+              client: client,
+              onError: function (err) {
+                showFeedback(err.message || 'Thao tác thất bại.', 'error');
+              },
+            });
+          } else if (active === 'smartchoice') {
+            stopUntangleTick();
+            stopH2hAnim();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            renderSmartChoiceView(smartChoicePane, currentState, {
+              role: 'controller',
+              client: client,
+              onError: function (err) {
+                showFeedback(err.message || 'Thao tác thất bại.', 'error');
+              },
+            });
+          } else {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+          }
+        }
+
+        function renderShell() {
+          renderRoomInfo();
+          renderViewTabs();
+          renderDeckMeta();
+          renderScores();
+          renderSoundboard();
+          renderActivePane();
+        }
+
+        importExcelBtn.addEventListener('click', function () {
+          excelInput.click();
+        });
+
+        excelInput.addEventListener('change', function () {
+          const file = excelInput.files && excelInput.files[0];
+          if (!file) return;
+          importExcelBtn.disabled = true;
+          importExcelBtn.textContent = 'Đang nhập file...';
+          client
+            .importExcelFile(file)
+            .then(function (data) {
+              showFeedback('Đã nhập file Excel: ' + data.excelFileName, 'success');
+            })
+            .catch(function (err) {
+              showFeedback(err.message || 'Lỗi khi nhập file Excel.', 'error');
+            })
+            .finally(function () {
+              importExcelBtn.disabled = false;
+              importExcelBtn.textContent = 'Nhập đề từ file Excel';
+              excelInput.value = '';
+            });
+        });
+
+        function bindSignedScoreFormat(inputEl) {
+          inputEl.addEventListener('input', function () {
+            const raw = String(inputEl.value || '');
+            const isNeg = raw.trim().startsWith('-');
+            const digits = raw.replace(/[^\d]/g, '');
+            if (!digits) {
+              inputEl.value = isNeg ? '-' : '';
+              return;
+            }
+            const clean = digits.replace(/^0+(?=\d)/, '');
+            inputEl.value = (isNeg ? '-' : '') + clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+          });
+        }
+
+        function parseSignedScoreInput(inputEl) {
+          const raw = String(inputEl.value || '').trim();
+          const isNeg = raw.startsWith('-');
+          const digits = raw.replace(/[^\d]/g, '');
+          if (!digits) return null;
+          const num = Number.parseInt(digits, 10);
+          if (!Number.isFinite(num)) return null;
+          return isNeg ? -num : num;
+        }
+
+        function bindManualScoreRow(player, inputEl, setBtn, plusBtn, minusBtn) {
+          bindSignedScoreFormat(inputEl);
+          setBtn.addEventListener('click', function () {
+            const val = parseSignedScoreInput(inputEl);
+            if (val === null) {
+              showFeedback('Vui lòng nhập số điểm hợp lệ để Set.', 'error');
+              return;
+            }
+            client
+              .setScore(player, val)
+              .then(function () {
+                inputEl.value = '';
+              })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể gán điểm.', 'error');
+              });
+          });
+          plusBtn.addEventListener('click', function () {
+            const val = parseSignedScoreInput(inputEl);
+            if (val === null || Math.abs(val) <= 0) {
+              showFeedback('Vui lòng nhập số điểm hợp lệ khác 0 để cộng.', 'error');
+              return;
+            }
+            client
+              .adjustScore(player, Math.abs(val))
+              .then(function () {
+                inputEl.value = '';
+              })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể cộng điểm.', 'error');
+              });
+          });
+          minusBtn.addEventListener('click', function () {
+            const val = parseSignedScoreInput(inputEl);
+            if (val === null || Math.abs(val) <= 0) {
+              showFeedback('Vui lòng nhập số điểm hợp lệ khác 0 để trừ.', 'error');
+              return;
+            }
+            client
+              .adjustScore(player, -Math.abs(val))
+              .then(function () {
+                inputEl.value = '';
+              })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể trừ điểm.', 'error');
+              });
+          });
+        }
+
+        bindManualScoreRow('player1', manualP1Input, manualP1Set, manualP1Plus, manualP1Minus);
+        bindManualScoreRow('player2', manualP2Input, manualP2Set, manualP2Plus, manualP2Minus);
+
+        function openNamesModal() {
+          nameP1Input.value = getPlayerName(currentState, 'player1');
+          nameP2Input.value = getPlayerName(currentState, 'player2');
+          namesModal.hidden = false;
+          namesModal.style.display = 'flex';
+          nameP1Input.focus();
+          nameP1Input.select();
+        }
+
+        function closeNamesModal() {
+          namesModal.hidden = true;
+          namesModal.style.display = 'none';
+        }
+
+        function openScoresModal() {
+          manualP1Input.value = '';
+          manualP2Input.value = '';
+          scoresModal.hidden = false;
+          scoresModal.style.display = 'flex';
+          manualP1Input.focus();
+        }
+
+        function closeScoresModal() {
+          scoresModal.hidden = true;
+          scoresModal.style.display = 'none';
+        }
+
+        openNamesBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openNamesModal();
+        });
+        namesCloseBtn.addEventListener('click', closeNamesModal);
+
+        saveNamesBtn.addEventListener('click', function () {
+          saveNamesBtn.disabled = true;
+          client
+            .setPlayerNames(nameP1Input.value, nameP2Input.value)
+            .then(function () {
+              closeNamesModal();
+              showFeedback('Đã lưu tên người chơi.', 'success');
+            })
+            .catch(function (err) {
+              showFeedback(err.message || 'Không thể lưu tên người chơi.', 'error');
+            })
+            .finally(function () {
+              saveNamesBtn.disabled = false;
+            });
+        });
+
+        openScoresBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openScoresModal();
+        });
+        scoresCloseBtn.addEventListener('click', closeScoresModal);
+
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') {
+            if (!namesModal.hidden) closeNamesModal();
+            if (!scoresModal.hidden) closeScoresModal();
+            if (!rejoinModal.hidden) closeRejoinModal();
+          }
+        });
+
+        function applyJoinedRoom(data, feedbackText) {
+          activeRoomId = data.roomId;
+          activePlayerAuth = data.auth;
+          currentState = data.state || null;
+          window.history.replaceState(
+            null,
+            '',
+            '/pages/Controller.html?roomid=' + encodeURIComponent(activeRoomId)
+          );
+          client.setRoom(activeRoomId, '');
+          hideRoomGate();
+          renderShell();
+          if (feedbackText) {
+            showFeedback(feedbackText, 'success');
+          }
+        }
+
+        function handleCreateRoom() {
+          gateCreateRoomBtn.disabled = true;
+          barCreateRoomBtn.disabled = true;
+          setGateError('');
+          client
+            .createRoom()
+            .then(function (data) {
+              applyJoinedRoom(
+                data,
+                'Đã tạo phòng ' +
+                  data.roomId +
+                  ' | Pass P1: ' +
+                  data.auth.player1 +
+                  ' | Pass P2: ' +
+                  data.auth.player2
+              );
+            })
+            .catch(function (err) {
+              const msg = err.message || 'Không thể tạo phòng.';
+              setGateError(msg);
+              showFeedback(msg, 'error');
+            })
+            .finally(function () {
+              gateCreateRoomBtn.disabled = false;
+              barCreateRoomBtn.disabled = false;
+            });
+        }
+
+        function setRejoinError(msg) {
+          if (!msg) {
+            rejoinError.textContent = '';
+            rejoinError.hidden = true;
+            return;
+          }
+          rejoinError.textContent = msg;
+          rejoinError.hidden = false;
+        }
+
+        function openRejoinModal() {
+          rejoinRoomInput.value = '';
+          setRejoinError('');
+          rejoinModal.hidden = false;
+          rejoinModal.style.display = 'flex';
+          rejoinRoomInput.focus();
+        }
+
+        function closeRejoinModal() {
+          rejoinModal.hidden = true;
+          rejoinModal.style.display = 'none';
+          setRejoinError('');
+        }
+
+        rejoinRoomInput.addEventListener('input', function () {
+          rejoinRoomInput.value = String(rejoinRoomInput.value || '')
+            .replace(/\D/g, '')
+            .slice(0, 6);
+        });
+
+        function confirmRejoin() {
+          const code = String(rejoinRoomInput.value || '').replace(/\D/g, '');
+          if (code.length !== 6) {
+            setRejoinError('Vui lòng nhập đúng 6 chữ số mã phòng.');
+            return;
+          }
+          rejoinConfirmBtn.disabled = true;
+          setRejoinError('');
+          client
+            .rejoinRoom(code)
+            .then(function (data) {
+              closeRejoinModal();
+              applyJoinedRoom(data, 'Đã vào lại phòng ' + data.roomId + '.');
+            })
+            .catch(function (err) {
+              setRejoinError(err.message || 'Không tìm thấy phòng.');
+            })
+            .finally(function () {
+              rejoinConfirmBtn.disabled = false;
+            });
+        }
+
+        gateCreateRoomBtn.addEventListener('click', handleCreateRoom);
+        barCreateRoomBtn.addEventListener('click', handleCreateRoom);
+        gateRejoinRoomBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openRejoinModal();
+        });
+        barRejoinRoomBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          openRejoinModal();
+        });
+        rejoinCloseBtn.addEventListener('click', closeRejoinModal);
+        rejoinConfirmBtn.addEventListener('click', confirmRejoin);
+        rejoinRoomInput.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            confirmRejoin();
+          }
+        });
+
+        function copyScreenLink(href, label) {
+          if (!activeRoomId || !activePlayerAuth) return;
+          const relUrl = buildScreenUrl(href, activeRoomId, activePlayerAuth);
+          const fullUrl = window.location.origin + relUrl;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(fullUrl)
+              .then(function () {
+                showFeedback('Đã copy link ' + label + ': ' + fullUrl, 'success');
+              })
+              .catch(function () {
+                showFeedback(label + ': ' + fullUrl, 'success');
+              });
+          } else {
+            showFeedback(label + ': ' + fullUrl, 'success');
+          }
+        }
+
+        copyHostBtn.addEventListener('click', function () {
+          copyScreenLink('/pages/Host.html', 'Host');
+        });
+        copyP1Btn.addEventListener('click', function () {
+          copyScreenLink('/pages/Player1.html', 'Player 1');
+        });
+        copyP2Btn.addEventListener('click', function () {
+          copyScreenLink('/pages/Player2.html', 'Player 2');
+        });
+        copyViewerBtn.addEventListener('click', function () {
+          copyScreenLink('/pages/Viewer.html', 'Viewer');
+        });
+
+        const SOUNDBOARD_TRACKS = [
+          { label: 'CCTH Intro', file: 'CCTH-intro.mp3', loop: false },
+          { label: 'CCTH Open', file: 'CCTH-Open.mp3', loop: false },
+          { label: 'CCTH Phần thi', file: 'CCTH-Phần-thi.mp3', loop: false },
+          { label: 'SNNN Intro', file: 'SNNN Intro.mp3', loop: false },
+          { label: 'SNNN Phần thi', file: 'SNNN Phần thi.mp3', loop: false },
+          { label: 'STV Intro', file: 'STV intro.mp3', loop: false },
+          { label: 'STV Phần thi', file: 'STV phần thi.mp3', loop: false },
+          { label: 'STV Credit', file: 'STV Credit.mp3', loop: false },
+          { label: 'Credit', file: 'Credit.mp3', loop: false },
+          { label: 'Nhạc nền', file: 'Nhạc-nền.mp3', loop: true },
+        ];
+
+        const soundboardButtons = document.getElementById('soundboard-buttons');
+        const soundboardStopBtn = document.getElementById('soundboard-stop-btn');
+        const sbButtonMap = new Map();
+
+        function renderSoundboard() {
+          if (!soundboardStopBtn) return;
+          const sb = currentState && currentState.soundboard;
+          const activeFile = sb && sb.playing ? sb.file : null;
+          sbButtonMap.forEach(function (btn, file) {
+            const isPlaying = activeFile === file;
+            btn.classList.toggle('playing', isPlaying);
+            btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+          });
+          soundboardStopBtn.disabled = !activeFile;
+        }
+
+        soundboardStopBtn.addEventListener('click', function () {
+          client.stopAudio('soundboard').catch(function (err) {
+            showFeedback(err.message || 'Không thể dừng nhạc.', 'error');
+          });
+        });
+
+        SOUNDBOARD_TRACKS.forEach(function (track) {
+          const btn = createEl('button', 'sb-btn', track.label);
+          btn.type = 'button';
+          btn.setAttribute('aria-pressed', 'false');
+          btn.addEventListener('click', function () {
+            client
+              .playAudio(track.file, { channel: 'soundboard', loop: track.loop })
+              .catch(function (err) {
+                showFeedback(err.message || 'Không thể phát file: ' + track.file, 'error');
+              });
+          });
+          sbButtonMap.set(track.file, btn);
+          soundboardButtons.appendChild(btn);
+        });
+
+        renderShell();
+
+        const initialRoom = getRoomParams().roomId;
+        if (initialRoom) {
+          client
+            .rejoinRoom(initialRoom)
+            .then(function (data) {
+              applyJoinedRoom(data, '');
+            })
+            .catch(function (err) {
+              showRoomGate(err.message || 'Không tìm thấy phòng với mã ' + initialRoom + '.');
+            });
+        } else {
+          showRoomGate('');
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Player 1</title>
+    <link rel="stylesheet" href="/shared.css" />
+    <style>
+      * {
+        font-weight: bold !important;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body class="role-player1">
+    <header class="topbar">
+      <div class="brand">Player 1</div>
+      <div class="meta-line mono" id="player-score">Điểm: 0</div>
+      <div class="meta-line" id="active-view-label">Trống</div>
+    </header>
+
+    <main id="main-content" class="main-wrap">
+      <div id="view-blank" class="view-pane" data-view="blank" hidden></div>
+      <div id="view-challenge" class="view-pane" data-view="challenge" hidden></div>
+      <div id="view-untangle" class="view-pane" data-view="untangle" hidden></div>
+      <div id="view-headtohead" class="view-pane" data-view="headtohead" hidden></div>
+      <div id="view-smartchoice" class="view-pane" data-view="smartchoice" hidden></div>
+    </main>
+
+    <script src="/shared.js"></script>
+    <script>
+      (function () {
+        'use strict';
+
+        const {
+          VIEW_LABELS,
+          formatScore,
+          getPlayerName,
+          renderChallengeView,
+          renderUntangleView,
+          stopUntangleTick,
+          renderHeadToHeadView,
+          stopH2hAnim,
+          renderSmartChoiceView,
+          stopSmartChoiceTick,
+          showRoomLockScreen,
+          createRealtimeClient,
+        } = window.SNNN;
+        const playerScore = document.getElementById('player-score');
+        const activeViewLabel = document.getElementById('active-view-label');
+        const viewPanes = document.querySelectorAll('.view-pane');
+        const challengePane = document.getElementById('view-challenge');
+        const untanglePane = document.getElementById('view-untangle');
+        const h2hPane = document.getElementById('view-headtohead');
+        const smartChoicePane = document.getElementById('view-smartchoice');
+
+        let client = null;
+
+        function applyView(state) {
+          const active = (state && state.activeView) || 'blank';
+          const scores = (state && state.scores) || { player1: 0, player2: 0 };
+          const brandEl = document.querySelector('.topbar .brand');
+          if (brandEl) brandEl.textContent = getPlayerName(state, 'player1');
+          playerScore.textContent = 'Điểm: ' + formatScore(scores.player1);
+          activeViewLabel.textContent = VIEW_LABELS[active] || 'Trống';
+          viewPanes.forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-view') !== active;
+          });
+          if (active === 'challenge') {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderChallengeView(challengePane, state, { role: 'player1' });
+          } else if (active === 'untangle') {
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderUntangleView(untanglePane, state, {
+              role: 'player1',
+              client: client,
+            });
+          } else if (active === 'headtohead') {
+            stopUntangleTick();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderHeadToHeadView(h2hPane, state, {
+              role: 'player1',
+              client: client,
+            });
+          } else if (active === 'smartchoice') {
+            stopUntangleTick();
+            stopH2hAnim();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            renderSmartChoiceView(smartChoicePane, state, { role: 'player1' });
+          } else {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+          }
+        }
+
+        client = createRealtimeClient({
+          role: 'player1',
+          onState: function (state) {
+            showRoomLockScreen('');
+            applyView(state);
+          },
+          onAuthError: function (msg) {
+            showRoomLockScreen(msg || 'Không thể kết nối phòng chơi.');
+          },
+        });
+
+        applyView(null);
+      })();
+    </script>
+  </body>
+</html>

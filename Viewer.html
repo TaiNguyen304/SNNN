@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Viewer</title>
+    <link rel="stylesheet" href="/shared.css" />
+    <style>
+      *,
+      *::before,
+      *::after {
+        font-weight: bold !important;
+        border-radius: 0 !important;
+        transition: none !important;
+        animation: none !important;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.module.js",
+          "three/addons/": "/vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body class="role-viewer">
+    <main id="main-content" class="main-wrap">
+      <div id="view-blank" class="view-pane" data-view="blank" hidden></div>
+      <div id="view-challenge" class="view-pane" data-view="challenge" hidden></div>
+      <div id="view-untangle" class="view-pane" data-view="untangle" hidden></div>
+      <div id="view-headtohead" class="view-pane" data-view="headtohead" hidden></div>
+      <div id="view-smartchoice" class="view-pane" data-view="smartchoice" hidden></div>
+    </main>
+
+    <script src="/shared.js"></script>
+    <script>
+      (function () {
+        'use strict';
+
+        const {
+          renderChallengeView,
+          renderUntangleView,
+          stopUntangleTick,
+          renderHeadToHeadView,
+          stopH2hAnim,
+          renderSmartChoiceView,
+          stopSmartChoiceTick,
+          showRoomLockScreen,
+          createRealtimeClient,
+        } = window.SNNN;
+        const viewPanes = document.querySelectorAll('.view-pane');
+        const challengePane = document.getElementById('view-challenge');
+        const untanglePane = document.getElementById('view-untangle');
+        const h2hPane = document.getElementById('view-headtohead');
+        const smartChoicePane = document.getElementById('view-smartchoice');
+        const mainContent = document.getElementById('main-content');
+
+        function applyView(state) {
+          const graphicsVisible = !state || state.viewerGraphicsVisible !== false;
+          const active = (state && state.activeView) || 'blank';
+
+          if (!graphicsVisible) {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            mainContent.style.visibility = 'hidden';
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            return;
+          }
+
+          mainContent.style.visibility = 'visible';
+          viewPanes.forEach(function (pane) {
+            pane.hidden = pane.getAttribute('data-view') !== active;
+          });
+          if (active === 'challenge') {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderChallengeView(challengePane, state, { role: 'viewer' });
+          } else if (active === 'untangle') {
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderUntangleView(untanglePane, state, { role: 'viewer' });
+          } else if (active === 'headtohead') {
+            stopUntangleTick();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            smartChoicePane.textContent = '';
+            renderHeadToHeadView(h2hPane, state, { role: 'viewer' });
+          } else if (active === 'smartchoice') {
+            stopUntangleTick();
+            stopH2hAnim();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            renderSmartChoiceView(smartChoicePane, state, { role: 'viewer' });
+          } else {
+            stopUntangleTick();
+            stopH2hAnim();
+            stopSmartChoiceTick();
+            challengePane.textContent = '';
+            untanglePane.textContent = '';
+            h2hPane.textContent = '';
+            smartChoicePane.textContent = '';
+          }
+        }
+
+        createRealtimeClient({
+          role: 'viewer',
+          onState: function (state) {
+            showRoomLockScreen('');
+            applyView(state);
+          },
+          onAuthError: function (msg) {
+            showRoomLockScreen(msg || 'Không thể kết nối phòng chơi.');
+          },
+        });
+
+        applyView(null);
+      })();
+    </script>
+  </body>
+</html>
