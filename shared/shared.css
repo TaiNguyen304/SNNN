@@ -636,12 +636,6 @@ body.role-viewer .tt-answers-row {
   flex-shrink: 0;
 }
 
-.gr-timer.running {
-  background-color: #6b0000;
-  color: #ffe066;
-  border-color: #ffe066;
-}
-
 .gr-stage {
   display: flex;
   flex-direction: column;
@@ -1504,37 +1498,42 @@ button.sc-option-box {
   line-height: 1;
 }
 
-.sc-clock-box.urgent {
-  background-color: #991b1b;
-  color: #ffffff;
-  border-color: #ffffff;
-}
-
 body.role-viewer .sc-body {
   gap: 18px;
 }
 
 body.role-viewer .sc-left {
-  gap: 14px;
+  gap: 10px;
+  justify-content: center;
 }
 
 body.role-viewer .sc-qa-stack {
-  gap: 14px;
+  gap: 8px;
+  flex: 0 1 auto;
+  width: 88%;
+  align-self: center;
 }
 
 body.role-viewer .sc-question-box {
-  padding: 20px 28px;
+  padding: 10px 18px;
+  flex: 0 0 auto;
+  height: clamp(84px, 16vh, 130px);
+  font-size: 20px;
 }
 
 body.role-viewer .sc-option-box {
-  padding: 14px 24px;
+  padding: 8px 16px;
+  gap: 10px;
+  flex: 0 0 auto;
+  height: clamp(54px, 9.5vh, 80px);
+  font-size: 17px;
 }
 
 body.role-viewer .sc-opt-letter {
-  min-width: 46px;
-  width: 46px;
-  height: 46px;
-  font-size: 22px;
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
 }
 
 body.role-viewer .sc-clock-box {

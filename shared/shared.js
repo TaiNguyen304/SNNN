@@ -629,7 +629,7 @@
       }
 
       timerEl.textContent = String(Math.ceil(remainingMs / 1000));
-      timerEl.className = 'gr-timer mono running';
+      timerEl.className = 'gr-timer mono';
     }
 
     update();
@@ -1606,10 +1606,8 @@
       if (!sc.timerRunning || !sc.timerEndsAt) {
         if (sc.timerStartedAt && sc.timerEndsAt && Date.now() + serverClockOffsetMs >= sc.timerEndsAt) {
           clockEl.textContent = '0';
-          clockEl.classList.add('urgent');
         } else {
           clockEl.textContent = '10';
-          clockEl.classList.remove('urgent');
         }
         return false;
       }
@@ -1617,11 +1615,6 @@
       const nowServer = Date.now() + serverClockOffsetMs;
       const remainMs = Math.max(0, sc.timerEndsAt - nowServer);
       clockEl.textContent = remainMs <= 0 ? '0' : String(Math.ceil(remainMs / 1000));
-      if (remainMs <= 3000) {
-        clockEl.classList.add('urgent');
-      } else {
-        clockEl.classList.remove('urgent');
-      }
       if (remainMs <= 0) {
         stopSmartChoiceTick();
         return false;
@@ -1685,7 +1678,14 @@
       timerBtn.type = 'button';
       timerBtn.disabled = !list.length || !sc.questionVisible;
       timerBtn.addEventListener('click', function () {
-        client.startSmartChoiceTimer().catch(onError);
+        client
+          .startSmartChoiceTimer()
+          .then(function () {
+            if (client && typeof client.playAudio === 'function') {
+              client.playAudio('10s.mp3', { channel: 'sfx', loop: false }).catch(function () {});
+            }
+          })
+          .catch(onError);
       });
 
       const checkBtn = createEl('button', '', 'Đúng hay sai');
@@ -1790,8 +1790,8 @@
       const qBox = createEl('div', 'sc-question-box');
       qBox.setAttribute('data-autofit-box', '1');
       qBox.setAttribute('data-max-lines', '6');
-      qBox.setAttribute('data-max-px', isViewer ? '30' : '24');
-      qBox.setAttribute('data-min-px', '11');
+      qBox.setAttribute('data-max-px', isViewer ? '20' : '24');
+      qBox.setAttribute('data-min-px', '10');
       qBox.appendChild(createEl('span', 'tt-fit-text', q.question));
       qaStack.appendChild(qBox);
 
@@ -1818,7 +1818,7 @@
         const optBody = createEl('div', 'sc-option-body');
         optBody.setAttribute('data-autofit-box', '1');
         optBody.setAttribute('data-max-lines', '4');
-        optBody.setAttribute('data-max-px', isViewer ? '26' : '20');
+        optBody.setAttribute('data-max-px', isViewer ? '17' : '20');
         optBody.setAttribute('data-min-px', '10');
         optBody.appendChild(createEl('span', 'tt-fit-text', optText));
         optBody.style.width = '100%';
