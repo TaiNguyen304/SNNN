@@ -119,6 +119,7 @@ function createEmptyState() {
       selectedQuestionIndex: 0,
       questionVisible: false,
       selectedAnswer: null,
+      wrongAnswers: [],
       revealed: false,
       bellOpen: false,
       buzzerWinner: null,
@@ -130,6 +131,7 @@ function createEmptyState() {
       statuses: Array(15).fill('default'), // 'default' | 'correct' | 'wrong'
       questionVisible: false,
       selectedAnswer: null,
+      wrongAnswers: [],
       timerRunning: false,
       timerStartedAt: null,
       timerEndsAt: null,
@@ -248,8 +250,14 @@ function sanitizeRestoredState(rawState) {
     isSpinning: false,
     spinningBy: null,
   };
+  if (!Array.isArray(merged.headtohead.wrongAnswers)) {
+    merged.headtohead.wrongAnswers = [];
+  }
   merged.smartchoice = { ...base.smartchoice, ...(merged.smartchoice || {}) };
   merged.smartchoice.timerRunning = false;
+  if (!Array.isArray(merged.smartchoice.wrongAnswers)) {
+    merged.smartchoice.wrongAnswers = [];
+  }
   if (!Array.isArray(merged.smartchoice.statuses) || merged.smartchoice.statuses.length !== 15) {
     merged.smartchoice.statuses = Array(15).fill('default');
   }
@@ -341,6 +349,7 @@ function resetH2hQuestionState(room, keepIndex) {
   }
   room.state.headtohead.questionVisible = false;
   room.state.headtohead.selectedAnswer = null;
+  room.state.headtohead.wrongAnswers = [];
   room.state.headtohead.revealed = false;
   room.state.headtohead.bellOpen = false;
   room.state.headtohead.buzzerWinner = null;
@@ -379,6 +388,7 @@ function resetSmartChoiceQuestion(room) {
   stopSmartChoiceTimer(room);
   room.state.smartchoice.questionVisible = false;
   room.state.smartchoice.selectedAnswer = null;
+  room.state.smartchoice.wrongAnswers = [];
   room.state.smartchoice.timerStartedAt = null;
   room.state.smartchoice.timerEndsAt = null;
   room.state.smartchoice.revealed = false;
@@ -1101,6 +1111,16 @@ app.post('/api/smartchoice/start-timer', requireRoom, (req, res) => {
   }, 10000);
 
   broadcastState(room);
+  const timerAudio = AUDIO_FILE_MAP.get('10s.mp3');
+  if (timerAudio && fs.existsSync(timerAudio.filePath)) {
+    room.audioPlaySeq += 1;
+    broadcastToNonControllers(room, 'audio:play', {
+      file: timerAudio.name,
+      channel: 'sfx',
+      loop: false,
+      playId: room.audioPlaySeq,
+    });
+  }
   res.json(buildPublicState(room, req.roomRole));
 });
 
@@ -1116,6 +1136,20 @@ app.post('/api/smartchoice/judge', requireRoom, (req, res) => {
     stopSmartChoiceTimer(room);
   }
   room.state.smartchoice.statuses[lvl] = result;
+  if (result === 'correct') {
+    room.state.smartchoice.revealed = true;
+  } else if (result === 'wrong') {
+    const selected = room.state.smartchoice.selectedAnswer;
+    if (!Array.isArray(room.state.smartchoice.wrongAnswers)) {
+      room.state.smartchoice.wrongAnswers = [];
+    }
+    if (
+      [1, 2, 3].includes(selected) &&
+      !room.state.smartchoice.wrongAnswers.includes(selected)
+    ) {
+      room.state.smartchoice.wrongAnswers.push(selected);
+    }
+  }
   room.state.updatedAt = Date.now();
   broadcastState(room);
   res.json(buildPublicState(room, req.roomRole));
@@ -1132,6 +1166,9 @@ app.post('/api/smartchoice/reveal', requireRoom, (req, res) => {
     stopSmartChoiceTimer(room);
   }
   room.state.smartchoice.revealed = revealed;
+  if (!revealed) {
+    room.state.smartchoice.wrongAnswers = [];
+  }
   room.state.updatedAt = Date.now();
   broadcastState(room);
   res.json(buildPublicState(room, req.roomRole));
@@ -1403,6 +1440,40 @@ app.post('/api/h2h/select-answer', requireRoom, (req, res) => {
   res.json(buildPublicState(room, req.roomRole));
 });
 
+app.post('/api/h2h/check-answer', requireRoom, (req, res) => {
+  const room = req.room;
+  const qList = room.state.questions.headtohead;
+  if (!qList.length) {
+    res.status(400).json({ error: 'Chưa có câu hỏi cho phần Đối đầu.' });
+    return;
+  }
+  if (!room.state.headtohead.questionVisible) {
+    res.status(400).json({ error: 'Chưa hiển thị câu hỏi.' });
+    return;
+  }
+  const selected = room.state.headtohead.selectedAnswer;
+  if (![1, 2, 3, 4].includes(selected)) {
+    res.status(400).json({ error: 'Vui lòng chọn một đáp án trước.' });
+    return;
+  }
+  const qIdx = Math.max(0, Math.min(room.state.headtohead.selectedQuestionIndex || 0, qList.length - 1));
+  const currentQ = qList[qIdx];
+  if (selected === currentQ.correctIndex) {
+    room.state.headtohead.revealed = true;
+    room.state.headtohead.bellOpen = false;
+  } else {
+    if (!Array.isArray(room.state.headtohead.wrongAnswers)) {
+      room.state.headtohead.wrongAnswers = [];
+    }
+    if (!room.state.headtohead.wrongAnswers.includes(selected)) {
+      room.state.headtohead.wrongAnswers.push(selected);
+    }
+  }
+  room.state.updatedAt = Date.now();
+  broadcastState(room);
+  res.json(buildPublicState(room, req.roomRole));
+});
+
 app.post('/api/h2h/reveal', requireRoom, (req, res) => {
   const room = req.room;
   const revealed = Boolean(req.body?.revealed);
@@ -1413,6 +1484,8 @@ app.post('/api/h2h/reveal', requireRoom, (req, res) => {
   room.state.headtohead.revealed = revealed;
   if (revealed) {
     room.state.headtohead.bellOpen = false;
+  } else {
+    room.state.headtohead.wrongAnswers = [];
   }
   room.state.updatedAt = Date.now();
   broadcastState(room);

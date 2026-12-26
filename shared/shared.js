@@ -1119,6 +1119,7 @@
       selectedQuestionIndex: 0,
       questionVisible: false,
       selectedAnswer: null,
+      wrongAnswers: [],
       revealed: false,
       bellOpen: false,
       buzzerWinner: null,
@@ -1263,11 +1264,19 @@
           const currentQ = qList.length
             ? qList[Math.max(0, Math.min(h2h.selectedQuestionIndex || 0, qList.length - 1))]
             : null;
-          if (currentQ && h2h.selectedAnswer !== null && h2h.selectedAnswer !== undefined) {
-            const file =
-              h2h.selectedAnswer === currentQ.correctIndex ? 'Đúng.mp3' : 'Sai.mp3';
-            client.playAudio(file, { channel: 'sfx', loop: false }).catch(onError);
+          if (!currentQ || h2h.selectedAnswer === null || h2h.selectedAnswer === undefined) {
+            return;
           }
+          const isCorrect = h2h.selectedAnswer === currentQ.correctIndex;
+          const file = isCorrect ? 'Đúng.mp3' : 'Sai.mp3';
+          client
+            .checkH2hAnswer()
+            .then(function () {
+              if (client && typeof client.playAudio === 'function') {
+                client.playAudio(file, { channel: 'sfx', loop: false }).catch(function () {});
+              }
+            })
+            .catch(onError);
         });
 
         const revealBtn = createEl(
@@ -1510,13 +1519,18 @@
     qBox.appendChild(createEl('span', 'tt-fit-text', q.question));
     stage.appendChild(qBox);
 
+    const h2hWrongAnswers = Array.isArray(h2h.wrongAnswers) ? h2h.wrongAnswers : [];
+
     function makeAnsBox(optIdx) {
       const optNum = optIdx + 1;
       const isCorrect = optNum === q.correctIndex;
       const isSelected = h2h.selectedAnswer === optNum;
+      const isWrong = h2hWrongAnswers.indexOf(optNum) !== -1;
       let stateClass = '';
       if (h2h.revealed) {
         stateClass = isCorrect ? ' correct' : ' wrong';
+      } else if (isWrong) {
+        stateClass = ' wrong';
       } else if (isSelected) {
         stateClass = ' selected';
       }
@@ -1648,6 +1662,7 @@
       statuses: Array(15).fill('default'),
       questionVisible: false,
       selectedAnswer: null,
+      wrongAnswers: [],
       timerRunning: false,
       timerStartedAt: null,
       timerEndsAt: null,
@@ -1678,14 +1693,7 @@
       timerBtn.type = 'button';
       timerBtn.disabled = !list.length || !sc.questionVisible;
       timerBtn.addEventListener('click', function () {
-        client
-          .startSmartChoiceTimer()
-          .then(function () {
-            if (client && typeof client.playAudio === 'function') {
-              client.playAudio('10s.mp3', { channel: 'sfx', loop: false }).catch(function () {});
-            }
-          })
-          .catch(onError);
+        client.startSmartChoiceTimer().catch(onError);
       });
 
       const checkBtn = createEl('button', '', 'Đúng hay sai');
@@ -1795,14 +1803,19 @@
       qBox.appendChild(createEl('span', 'tt-fit-text', q.question));
       qaStack.appendChild(qBox);
 
+      const scWrongAnswers = Array.isArray(sc.wrongAnswers) ? sc.wrongAnswers : [];
+
       [0, 1, 2].forEach(function (optIdx) {
         const optNum = optIdx + 1;
         const optText = (q.options && q.options[optIdx]) || '';
         const isCorrect = optNum === q.correctIndex;
         const isSelected = sc.selectedAnswer === optNum;
+        const isWrong = scWrongAnswers.indexOf(optNum) !== -1;
         let cls = 'sc-option-box';
         if (sc.revealed) {
           cls += isCorrect ? ' correct' : ' wrong';
+        } else if (isWrong) {
+          cls += ' wrong';
         } else if (isSelected) {
           cls += ' selected';
         }
@@ -2295,6 +2308,10 @@
       return postJson('/api/h2h/select-answer', { answer: answer });
     }
 
+    function checkH2hAnswer() {
+      return postJson('/api/h2h/check-answer', {});
+    }
+
     function setH2hReveal(revealed) {
       return postJson('/api/h2h/reveal', { revealed: Boolean(revealed) });
     }
@@ -2411,6 +2428,7 @@
       setH2hShowQuestion: setH2hShowQuestion,
       nextH2hQuestion: nextH2hQuestion,
       selectH2hAnswer: selectH2hAnswer,
+      checkH2hAnswer: checkH2hAnswer,
       setH2hReveal: setH2hReveal,
       controlH2hBell: controlH2hBell,
       buzzH2h: buzzH2h,
